@@ -1,0 +1,9 @@
+{
+  "name": "Noros daugybos lentelė",
+  "short_name": "Daugybos",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fdf2f8",
+  "theme_color": "#f472b6",
+  "icons": []
+}

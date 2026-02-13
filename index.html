@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Daugybos lentelė" />
+  <title>✨ Daugybos lentelė ✨</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; overflow-x: hidden; }
+    #root { min-height: 100vh; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+    @keyframes popIn { 0%{transform:scale(0.8);opacity:0} 100%{transform:scale(1);opacity:1} }
+    @keyframes celebPopIn { 0%{transform:scale(0);opacity:0} 60%{transform:scale(1.15);opacity:1} 100%{transform:scale(1);opacity:1} }
+    @keyframes feedbackGlow { 0%{opacity:0;transform:translateY(6px)} 15%{opacity:1;transform:translateY(0)} 85%{opacity:1;transform:translateY(0)} 100%{opacity:0;transform:translateY(-4px)} }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+    input:focus { outline: none; }
+    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script type="text/babel">
+    const { useState, useCallback, useRef, useEffect } = React;
+
+    /* ── Gender-specific Lithuanian text ── */
+    const GENDER_TEXT = {
+      girl: {
+        star: "🌟 Tu tiesiog žvaigždė!",
+        incredible: "💫 Neįtikėtina!",
+        great: "🔥 Šaunuolė! Serija tęsiasi!",
+        good: "🎉 Gerai varai!",
+        correct: "✅ Teisingai!",
+        wrong: "❌ Nieko tokio! Atsakymas:",
+        noErrors: "Klaidų dar nėra — taip ir toliau! 💪",
+        perfect: "🏆🌟🏆", perfectMsg: "Šaunuolė!", perfectSub: "Moki daugybos lentelę!",
+        ok: "👍😊", okMsg: "Neblogai!", okSub: "Bet reikia pasikartoti.",
+        bad: "📚💪", badMsg: "Nenusimink!", badSub: "Tik reikia daugiau pasimokyti!",
+        super10: "Super! 🏆",
+        subtitle: "Pasirink skaičius, kuriuos nori praktikuoti",
+      },
+      boy: {
+        star: "🌟 Tu tiesiog žvaigždė!",
+        incredible: "💫 Neįtikėtina!",
+        great: "🔥 Šaunuolis! Serija tęsiasi!",
+        good: "🎉 Gerai varai!",
+        correct: "✅ Teisingai!",
+        wrong: "❌ Nieko tokio! Atsakymas:",
+        noErrors: "Klaidų dar nėra — taip ir toliau! 💪",
+        perfect: "🏆🌟🏆", perfectMsg: "Šaunuolis!", perfectSub: "Moki daugybos lentelę!",
+        ok: "👍😊", okMsg: "Neblogai!", okSub: "Bet reikia pasikartoti.",
+        bad: "📚💪", badMsg: "Nenusimink!", badSub: "Tik reikia daugiau pasimokyti!",
+        super10: "Super! 🏆",
+        subtitle: "Pasirink skaičius, kuriuos nori praktikuoti",
+      },
+    };
+
+    const THEMES = [
+      { id: "dark", name: "Tamsus", emoji: "🌙", bg: "linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%)", accent1: "#f9d423", accent2: "#ff4e50", text: "#ffffff", card: "rgba(255,255,255,0.07)", cardBorder: "rgba(255,255,255,0.1)", btn: "rgba(255,255,255,0.1)", btnText: "#fff", group: "default" },
+      { id: "pink", name: "Rožinė", emoji: "🌸", bg: "linear-gradient(135deg, #fdf2f8 0%, #fce7f3 30%, #e9d5ff 60%, #f0abfc 100%)", accent1: "#f472b6", accent2: "#c084fc", text: "#4a1942", card: "rgba(255,255,255,0.7)", cardBorder: "rgba(192,132,252,0.2)", btn: "rgba(255,255,255,0.6)", btnText: "#7c3aed", group: "girl" },
+      { id: "lilac", name: "Alyvinė", emoji: "🦄", bg: "linear-gradient(135deg, #fdf4ff 0%, #fae8ff 30%, #f0abfc 60%, #e879f9 100%)", accent1: "#d946ef", accent2: "#e879f9", text: "#701a75", card: "rgba(255,255,255,0.7)", cardBorder: "rgba(217,70,239,0.2)", btn: "rgba(255,255,255,0.6)", btnText: "#a21caf", group: "girl" },
+      { id: "rose", name: "Rožių", emoji: "🌹", bg: "linear-gradient(135deg, #fff1f2 0%, #ffe4e6 30%, #fecdd3 60%, #fda4af 100%)", accent1: "#f43f5e", accent2: "#fb7185", text: "#881337", card: "rgba(255,255,255,0.7)", cardBorder: "rgba(244,63,94,0.2)", btn: "rgba(255,255,255,0.6)", btnText: "#e11d48", group: "girl" },
+      { id: "sky", name: "Dangaus", emoji: "🚀", bg: "linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 30%, #bae6fd 60%, #7dd3fc 100%)", accent1: "#0ea5e9", accent2: "#38bdf8", text: "#0c4a6e", card: "rgba(255,255,255,0.7)", cardBorder: "rgba(14,165,233,0.2)", btn: "rgba(255,255,255,0.6)", btnText: "#0284c7", group: "boy" },
+      { id: "mint", name: "Mėtų", emoji: "🐉", bg: "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 30%, #a7f3d0 60%, #6ee7b7 100%)", accent1: "#10b981", accent2: "#34d399", text: "#064e3b", card: "rgba(255,255,255,0.7)", cardBorder: "rgba(16,185,129,0.2)", btn: "rgba(255,255,255,0.6)", btnText: "#059669", group: "boy" },
+      { id: "ocean", name: "Vandenyno", emoji: "🌊", bg: "linear-gradient(135deg, #0f172a 0%, #1e3a5f 30%, #1e40af 60%, #3b82f6 100%)", accent1: "#60a5fa", accent2: "#38bdf8", text: "#e0f2fe", card: "rgba(255,255,255,0.07)", cardBorder: "rgba(96,165,250,0.2)", btn: "rgba(255,255,255,0.1)", btnText: "#bae6fd", group: "boy" },
+    ];
+
+    const generateQuestion = (selected) => {
+      const nums = selected.length > 0 ? selected : Array.from({ length: 11 }, (_, i) => i);
+      const a = nums[Math.floor(Math.random() * nums.length)];
+      const b = Math.floor(Math.random() * 11);
+      return Math.random() > 0.5 ? { a, b, answer: a * b } : { a: b, b: a, answer: b * a };
+    };
+
+    /* ── Welcome Screen ── */
+    function WelcomeScreen({ onStart, theme: t, themeId, onChangeTheme }) {
+      const [gender, setGender] = useState(null);
+      const girlThemes = THEMES.filter(th => th.group === "girl");
+      const boyThemes = THEMES.filter(th => th.group === "boy");
+      const defaultTheme = THEMES.filter(th => th.group === "default");
+      return (
+        <div style={{ minHeight:"100vh", background:t.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:20, color:t.text }}>
+          <div style={{ background:t.card, backdropFilter:"blur(20px)", borderRadius:28, padding:"40px 36px", textAlign:"center", maxWidth:420, width:"100%", border:`2px solid ${t.cardBorder}`, boxShadow:`0 8px 40px ${t.accent1}15`, animation:"celebPopIn 0.6s cubic-bezier(0.34,1.56,0.64,1)" }}>
+            <div style={{ fontSize:56, marginBottom:12, animation:"float 3s ease-in-out infinite" }}>🧮✨</div>
+            <h1 style={{ fontSize:24, fontWeight:800, color:t.accent1, marginBottom:6 }}>Daugybos lentelė</h1>
+            <p style={{ fontSize:15, opacity:0.6, marginBottom:24 }}>Sveiki! Kas tu?</p>
+
+            {/* Gender selection */}
+            <div style={{ display:"flex", justifyContent:"center", gap:16, marginBottom:28 }}>
+              <button onClick={() => setGender("boy")} style={{
+                padding:"16px 24px", borderRadius:18, border: gender==="boy" ? `3px solid ${t.accent1}` : `3px solid ${t.cardBorder}`,
+                background: gender==="boy" ? `${t.accent1}22` : "transparent", cursor:"pointer", transition:"all 0.2s",
+                display:"flex", flexDirection:"column", alignItems:"center", gap:6,
+                boxShadow: gender==="boy" ? `0 0 16px ${t.accent1}33` : "none",
+              }}>
+                <span style={{ fontSize:40 }}>👦</span>
+                <span style={{ fontSize:14, fontWeight:700, color:t.text }}>Berniukas</span>
+              </button>
+              <button onClick={() => setGender("girl")} style={{
+                padding:"16px 24px", borderRadius:18, border: gender==="girl" ? `3px solid ${t.accent1}` : `3px solid ${t.cardBorder}`,
+                background: gender==="girl" ? `${t.accent1}22` : "transparent", cursor:"pointer", transition:"all 0.2s",
+                display:"flex", flexDirection:"column", alignItems:"center", gap:6,
+                boxShadow: gender==="girl" ? `0 0 16px ${t.accent1}33` : "none",
+              }}>
+                <span style={{ fontSize:40 }}>👧</span>
+                <span style={{ fontSize:14, fontWeight:700, color:t.text }}>Mergaitė</span>
+              </button>
+            </div>
+
+            {/* Color picker */}
+            <p style={{ fontSize:13, opacity:0.5, marginBottom:12 }}>🎨 Pasirink spalvą:</p>
+            <div style={{ display:"flex", justifyContent:"center", gap:10, marginBottom:8 }}>
+              {girlThemes.map(th => (
+                <button key={th.id} onClick={() => onChangeTheme(th.id)} style={{
+                  width:48, height:48, borderRadius:14, border: themeId===th.id ? `3px solid ${th.accent1}` : "3px solid transparent",
+                  background:th.bg, cursor:"pointer", transition:"all 0.2s", display:"flex", alignItems:"center", justifyContent:"center", fontSize:22,
+                  boxShadow: themeId===th.id ? `0 0 12px ${th.accent1}55` : "0 2px 6px rgba(0,0,0,0.08)",
+                }}>{th.emoji}</button>
+              ))}
+            </div>
+            <div style={{ display:"flex", justifyContent:"center", gap:10, marginBottom:8 }}>
+              {boyThemes.map(th => (
+                <button key={th.id} onClick={() => onChangeTheme(th.id)} style={{
+                  width:48, height:48, borderRadius:14, border: themeId===th.id ? `3px solid ${th.accent1}` : "3px solid transparent",
+                  background:th.bg, cursor:"pointer", transition:"all 0.2s", display:"flex", alignItems:"center", justifyContent:"center", fontSize:22,
+                  boxShadow: themeId===th.id ? `0 0 12px ${th.accent1}55` : "0 2px 6px rgba(0,0,0,0.08)",
+                }}>{th.emoji}</button>
+              ))}
+            </div>
+            <div style={{ display:"flex", justifyContent:"center", gap:10, marginBottom:28 }}>
+              {defaultTheme.map(th => (
+                <button key={th.id} onClick={() => onChangeTheme(th.id)} style={{
+                  width:48, height:48, borderRadius:14, border: themeId===th.id ? `3px solid ${th.accent1}` : "3px solid transparent",
+                  background:th.bg, cursor:"pointer", transition:"all 0.2s", display:"flex", alignItems:"center", justifyContent:"center", fontSize:22,
+                  boxShadow: themeId===th.id ? `0 0 12px ${th.accent1}55` : "0 2px 6px rgba(0,0,0,0.08)",
+                }}>{th.emoji}</button>
+              ))}
+            </div>
+
+            <button onClick={() => { if(gender) onStart(gender); }} disabled={!gender}
+              style={{ padding:"14px 40px", fontSize:17, fontWeight:700, borderRadius:16, border:"none", cursor:gender?"pointer":"default",
+                background:gender?`linear-gradient(135deg,${t.accent1},${t.accent2})`:`${t.accent1}22`,
+                color:gender?"#fff":`${t.text}44`,
+                boxShadow:gender?`0 4px 15px ${t.accent1}44`:"none",
+                transition:"all 0.2s" }}>
+              🚀 Pradėti!
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ── Fireworks ── */
+    function Fireworks({ onDone, autoHide = false }) {
+      const canvasRef = useRef(null);
+      const [hidden, setHidden] = useState(false);
+      useEffect(() => {
+        if (hidden) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        let w = (canvas.width = window.innerWidth), h = (canvas.height = window.innerHeight);
+        const particles = [];
+        const colors = ["#ff69b4","#ff85c8","#c084fc","#f472b6","#fb7185","#f9a8d4","#a78bfa","#fbbf24","#38bdf8","#34d399"];
+        let animId, startTime = Date.now(), cancelled = false;
+        const resize = () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; };
+        window.addEventListener("resize", resize);
+        function burst(x, y) {
+          const count = 40 + Math.random() * 30;
+          for (let i = 0; i < count; i++) { const angle = Math.random()*Math.PI*2, speed = 2+Math.random()*5; particles.push({ x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, life: 1, decay: 0.008+Math.random()*0.012, color: colors[Math.floor(Math.random()*colors.length)], size: 2+Math.random()*3 }); }
+        }
+        const launchTimes = [0,400,800,1200,1800,2400,3000];
+        const timeouts = launchTimes.map(tt => setTimeout(() => { if(cancelled) return; burst(w*(0.15+Math.random()*0.7),h*(0.15+Math.random()*0.45)); burst(w*(0.15+Math.random()*0.7),h*(0.15+Math.random()*0.45)); }, tt));
+        function animate() {
+          if (cancelled) return; ctx.clearRect(0,0,w,h);
+          for (let i = particles.length-1; i >= 0; i--) { const p=particles[i]; p.x+=p.vx; p.y+=p.vy; p.vy+=0.04; p.vx*=0.99; p.life-=p.decay; if(p.life<=0){particles.splice(i,1);continue;} ctx.globalAlpha=p.life; ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(p.x-p.vx*2,p.y-p.vy*2,p.size*p.life*0.5,0,Math.PI*2); ctx.fill(); }
+          ctx.globalAlpha = 1;
+          if (Date.now()-startTime > 5000 && particles.length === 0) { cancelAnimationFrame(animId); if(autoHide) setHidden(true); if(onDone) onDone(); return; }
+          animId = requestAnimationFrame(animate);
+        }
+        animate();
+        return () => { cancelled=true; cancelAnimationFrame(animId); timeouts.forEach(clearTimeout); window.removeEventListener("resize",resize); };
+      }, [onDone, autoHide, hidden]);
+      if (hidden) return null;
+      return <canvas ref={canvasRef} style={{ position:"fixed", top:0, left:0, width:"100%", height:"100%", zIndex:1000, pointerEvents:"none" }} />;
+    }
+
+    /* ── Celebration ── */
+    function Celebration({ onDone, theme: t, g }) {
+      const [visible, setVisible] = useState(true);
+      const handleDone = useCallback(() => { setVisible(false); onDone(); }, [onDone]);
+      if (!visible) return null;
+      return (
+        <>
+          <Fireworks onDone={handleDone} />
+          <div style={{ position:"fixed", top:0, left:0, width:"100%", height:"100%", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", zIndex:1001, pointerEvents:"none" }}>
+            <div style={{ animation:"celebPopIn 0.6s cubic-bezier(0.34,1.56,0.64,1)", textAlign:"center", textShadow:`0 0 40px ${t.accent1}55, 0 4px 20px rgba(0,0,0,0.4)` }}>
+              <div style={{ fontSize:64, marginBottom:8 }}>🎆🌟🎆</div>
+              <div style={{ fontSize:36, fontWeight:900, color:t.accent1, textShadow:`0 0 20px ${t.accent1}66` }}>10 teisingų atsakymų iš eilės!</div>
+              <div style={{ fontSize:44, fontWeight:900, marginTop:8, color:t.accent1, textShadow:`0 0 30px ${t.accent1}66` }}>{g.super10}</div>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    /* ── Results Screen ── */
+    function ResultsScreen({ score, history, bestStreak, onRestart, theme: t, g }) {
+      const wrong = score.total - score.correct;
+      const errorPct = score.total > 0 ? (wrong / score.total) * 100 : 0;
+      const isPerfect = wrong === 0 && score.total > 0;
+      let emoji, message, messageColor, submessage;
+      if (isPerfect) { emoji=g.perfect; message=g.perfectMsg; submessage=g.perfectSub; messageColor="#4ade80"; }
+      else if (errorPct <= 10) { emoji=g.ok; message=g.okMsg; submessage=g.okSub; messageColor="#fbbf24"; }
+      else { emoji=g.bad; message=g.badMsg; submessage=g.badSub; messageColor="#fb7185"; }
+      const mistakes = {};
+      history.filter(h => !h.isCorrect).forEach(h => { const k=`${h.a} × ${h.b}`; if(!mistakes[k]) mistakes[k]={correct:h.correct,count:0}; mistakes[k].count++; });
+      const mistakeList = Object.entries(mistakes).sort((a,b)=>b[1].count-a[1].count);
+      return (
+        <div style={{ minHeight:"100vh", background:t.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:20, color:t.text }}>
+          {isPerfect && <Fireworks autoHide={true} />}
+          <div style={{ background:t.card, backdropFilter:"blur(20px)", borderRadius:28, padding:"40px 44px", textAlign:"center", maxWidth:440, width:"100%", animation:"celebPopIn 0.6s cubic-bezier(0.34,1.56,0.64,1)", border:`2px solid ${messageColor}55`, boxShadow:`0 8px 40px ${t.accent1}15`, position:"relative", zIndex:1001 }}>
+            <div style={{ fontSize:56, marginBottom:12 }}>{emoji}</div>
+            <div style={{ fontSize:28, fontWeight:900, color:messageColor, marginBottom:4 }}>{message}</div>
+            <div style={{ fontSize:22, fontWeight:700, color:messageColor, opacity:0.85, marginBottom:28 }}>{submessage}</div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:12, marginBottom:24 }}>
+              <div style={{ background:`${t.accent2}18`, borderRadius:16, padding:"16px 8px" }}>
+                <div style={{ fontSize:32, fontWeight:800, color:t.accent2 }}>{score.total}</div>
+                <div style={{ fontSize:12, opacity:0.6, marginTop:4 }}>Iš viso</div>
+              </div>
+              <div style={{ background:"rgba(74,222,128,0.12)", borderRadius:16, padding:"16px 8px" }}>
+                <div style={{ fontSize:32, fontWeight:800, color:"#22c55e" }}>{score.correct}</div>
+                <div style={{ fontSize:12, opacity:0.6, marginTop:4 }}>Teisingai ✅</div>
+              </div>
+              <div style={{ background:"rgba(251,113,133,0.12)", borderRadius:16, padding:"16px 8px" }}>
+                <div style={{ fontSize:32, fontWeight:800, color:"#fb7185" }}>{wrong}</div>
+                <div style={{ fontSize:12, opacity:0.6, marginTop:4 }}>Klaidų ❌</div>
+              </div>
+            </div>
+            <div style={{ marginBottom:20 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:6, opacity:0.7 }}>
+                <span>Tikslumas</span><span>{score.total>0?Math.round((score.correct/score.total)*100):0}%</span>
+              </div>
+              <div style={{ background:"rgba(0,0,0,0.08)", borderRadius:10, height:14, overflow:"hidden" }}>
+                <div style={{ height:"100%", borderRadius:10, width:`${score.total>0?(score.correct/score.total)*100:0}%`, background:isPerfect?"linear-gradient(90deg,#4ade80,#22c55e)":errorPct<=10?"linear-gradient(90deg,#fbbf24,#f59e0b)":"linear-gradient(90deg,#fb7185,#f43f5e)", transition:"width 1s ease-out" }} />
+              </div>
+            </div>
+            <div style={{ fontSize:14, opacity:0.6, marginBottom:20 }}>🔥 Ilgiausia serija: <strong style={{ color:t.accent1 }}>{bestStreak}</strong></div>
+            {mistakeList.length > 0 && (
+              <div style={{ background:"rgba(251,113,133,0.08)", borderRadius:14, padding:16, marginBottom:24, textAlign:"left" }}>
+                <div style={{ fontSize:14, fontWeight:700, marginBottom:10, color:"#fb7185" }}>📝 Reikia pakartoti:</div>
+                {mistakeList.map(([key,val]) => (
+                  <div key={key} style={{ display:"flex", justifyContent:"space-between", padding:"5px 0", borderBottom:"1px solid rgba(0,0,0,0.05)", fontSize:14 }}>
+                    <span>{key} = <strong>{val.correct}</strong></span>
+                    <span style={{ color:"#fb7185", fontSize:12 }}>×{val.count}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <button onClick={onRestart} style={{ padding:"14px 36px", fontSize:16, fontWeight:700, borderRadius:16, border:"none", cursor:"pointer", background:`linear-gradient(135deg, ${t.accent1}, ${t.accent2})`, color:"#fff", boxShadow:`0 4px 15px ${t.accent1}44` }}>
+              🔄 Pradėti iš naujo
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    /* ── Main Quiz ── */
+    function Quiz({ theme: t, isDark, g }) {
+      const [selected, setSelected] = useState([]);
+      const [question, setQuestion] = useState(() => generateQuestion([]));
+      const [input, setInput] = useState("");
+      const [feedback, setFeedback] = useState(null);
+      const [score, setScore] = useState({ correct:0, total:0 });
+      const [streak, setStreak] = useState(0);
+      const [bestStreak, setBestStreak] = useState(0);
+      const [history, setHistory] = useState([]);
+      const [shakeWrong, setShakeWrong] = useState(false);
+      const [showStats, setShowStats] = useState(false);
+      const [showCelebration, setShowCelebration] = useState(false);
+      const [testFinished, setTestFinished] = useState(false);
+      const inputRef = useRef(null);
+      const timeoutRef = useRef(null);
+
+      const nextQuestion = useCallback((sel) => {
+        setQuestion(generateQuestion(sel ?? selected));
+        setInput(""); setFeedback(null);
+        setTimeout(() => inputRef.current?.focus(), 50);
+      }, [selected]);
+
+      const toggleNumber = (n) => { setSelected(prev => { const next = prev.includes(n)?prev.filter(x=>x!==n):[...prev,n]; nextQuestion(next); return next; }); };
+      const selectAll = () => { setSelected([]); nextQuestion([]); };
+
+      const checkAnswer = () => {
+        if (input.trim()==="" || feedback!==null) return;
+        const userAnswer = parseInt(input);
+        const isCorrect = userAnswer === question.answer;
+        setFeedback(isCorrect ? "correct" : "wrong");
+        setScore(s => ({ correct:s.correct+(isCorrect?1:0), total:s.total+1 }));
+        const newStreak = isCorrect ? streak+1 : 0;
+        setStreak(newStreak);
+        if (newStreak > bestStreak) setBestStreak(newStreak);
+        setHistory(h => [{ a:question.a, b:question.b, correct:question.answer, given:userAnswer, isCorrect }, ...h.slice(0,49)]);
+        if (!isCorrect) { setShakeWrong(true); setTimeout(()=>setShakeWrong(false),500); }
+        if (isCorrect && newStreak===10) { setShowCelebration(true); if(timeoutRef.current) clearTimeout(timeoutRef.current); return; }
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(() => nextQuestion(), isCorrect ? 2000 : 3500);
+      };
+
+      const handleCelebrationDone = useCallback(() => { setShowCelebration(false); if(!testFinished) nextQuestion(); }, [nextQuestion, testFinished]);
+      const handleKeyDown = (e) => { if(e.key==="Enter") checkAnswer(); };
+      const accuracy = score.total>0 ? Math.round((score.correct/score.total)*100) : 0;
+      const getWeakSpots = () => { const m={}; history.filter(h=>!h.isCorrect).forEach(h=>{ const k=`${h.a} × ${h.b}`; m[k]=(m[k]||0)+1; }); return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5); };
+      const handleFinishTest = () => { if(timeoutRef.current) clearTimeout(timeoutRef.current); setShowCelebration(false); setFeedback(null); setTestFinished(true); };
+      const handleRestart = () => { setScore({correct:0,total:0}); setStreak(0); setBestStreak(0); setHistory([]); setTestFinished(false); setShowCelebration(false); setFeedback(null); setInput(""); setQuestion(generateQuestion(selected)); setTimeout(()=>inputRef.current?.focus(),100); };
+      const isAll = selected.length===0;
+
+      if (testFinished) return <ResultsScreen score={score} history={history} bestStreak={bestStreak} onRestart={handleRestart} theme={t} g={g} />;
+
+      return (
+        <div style={{ minHeight:"100vh", background:t.bg, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:20, color:t.text }}>
+          {showCelebration && <Celebration onDone={handleCelebrationDone} theme={t} g={g} />}
+
+          {/* Header */}
+          <div style={{ textAlign:"center", marginBottom:20 }}>
+            <h1 style={{ fontSize:28, fontWeight:800, margin:0, color:t.accent1, letterSpacing:1 }}>✨ Daugybos lentelė ✨</h1>
+            <p style={{ margin:"4px 0 0", opacity:0.55, fontSize:14 }}>{g.subtitle}</p>
+          </div>
+
+          {/* Number selector */}
+          <div style={{ display:"flex", flexWrap:"wrap", gap:6, justifyContent:"center", marginBottom:8, maxWidth:420 }}>
+            <button onClick={selectAll} style={{ padding:"7px 14px", borderRadius:20, border:"none", background:isAll?`linear-gradient(135deg,${t.accent1},${t.accent2})`:t.btn, color:isAll?"#fff":t.btnText, fontWeight:isAll?700:500, fontSize:13, cursor:"pointer", boxShadow:isAll?`0 2px 8px ${t.accent1}33`:"none" }}>Visi</button>
+            {Array.from({length:11},(_,i)=>{
+              const active = selected.includes(i);
+              return <button key={i} onClick={()=>toggleNumber(i)} style={{ padding:"7px 13px", borderRadius:20, border:"none", background:active?`linear-gradient(135deg,${t.accent1},${t.accent2})`:t.btn, color:active?"#fff":t.btnText, fontWeight:active?700:500, fontSize:13, cursor:"pointer", boxShadow:active?`0 2px 8px ${t.accent1}33`:"none" }}>×{i}</button>;
+            })}
+          </div>
+          {selected.length > 0 && <p style={{ fontSize:12, opacity:0.45, margin:"0 0 14px", textAlign:"center" }}>Pasirinkta: {[...selected].sort((a,b)=>a-b).join(", ")}</p>}
+
+          {/* Score */}
+          <div style={{ display:"flex", gap:24, marginBottom:22, fontSize:14, opacity:0.75 }}>
+            <span>✅ {score.correct}/{score.total}</span><span>🎯 {accuracy}%</span><span>🔥 {streak}</span><span style={{ opacity:0.5 }}>Rekordas: {bestStreak}</span>
+          </div>
+
+          {/* Question */}
+          <div style={{ background:t.card, backdropFilter:"blur(20px)", borderRadius:24, padding:"40px 48px", textAlign:"center", animation:shakeWrong?"shake 0.5s":"popIn 0.3s ease-out", border:feedback==="correct"?"2px solid #4ade80":feedback==="wrong"?"2px solid #fb7185":`2px solid ${t.cardBorder}`, minWidth:280, boxShadow:`0 8px 32px ${t.accent1}12` }}>
+            <div style={{ fontSize:48, fontWeight:800, marginBottom:24, letterSpacing:4 }}>
+              <span style={{ color:t.accent1 }}>{question.a}</span><span style={{ opacity:0.35, margin:"0 12px" }}>×</span><span style={{ color:t.accent2 }}>{question.b}</span><span style={{ opacity:0.35, margin:"0 12px" }}>=</span><span>?</span>
+            </div>
+            <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
+              <input ref={inputRef} type="number" inputMode="numeric" pattern="[0-9]*" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={handleKeyDown} autoFocus disabled={feedback!==null} placeholder="..."
+                style={{ width:120, padding:"12px 16px", fontSize:24, fontWeight:700, textAlign:"center", borderRadius:14, border:`2px solid ${t.cardBorder}`, background:isDark?"rgba(255,255,255,0.05)":"rgba(255,255,255,0.5)", color:t.text }} />
+              <button onClick={checkAnswer} disabled={feedback!==null||input.trim()===""}
+                style={{ padding:"12px 24px", fontSize:18, fontWeight:700, borderRadius:14, border:"none", background:feedback!==null||input.trim()===""?`${t.accent1}22`:`linear-gradient(135deg,${t.accent1},${t.accent2})`, color:feedback!==null||input.trim()===""?`${t.text}44`:"#fff", cursor:feedback!==null||input.trim()===""?"default":"pointer" }}>✓</button>
+            </div>
+            <div style={{ minHeight:48, display:"flex", alignItems:"center", justifyContent:"center", marginTop:12 }}>
+              {feedback && (
+                <div key={score.total} style={{ fontSize:20, fontWeight:700, animation:feedback==="correct"?"feedbackGlow 2s ease-in-out forwards":"feedbackGlow 3.5s ease-in-out forwards", color:feedback==="correct"?(isDark?"#4ade80":"#16a34a"):(isDark?"#f87171":"#e11d48") }}>
+                  {feedback==="correct" ? (
+                    streak>=10 ? g.star :
+                    streak>=7 ? g.incredible :
+                    streak>=5 ? g.great :
+                    streak>=3 ? g.good :
+                    g.correct
+                  ) : (
+                    <span>{g.wrong} <strong>{question.answer}</strong></span>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Buttons */}
+          <div style={{ marginTop:24, display:"flex", gap:12, flexWrap:"wrap", justifyContent:"center" }}>
+            <button onClick={()=>setShowStats(!showStats)} style={{ padding:"8px 20px", borderRadius:12, border:`1px solid ${t.cardBorder}`, background:t.btn, color:t.btnText, fontSize:13, cursor:"pointer" }}>{showStats?"Slėpti statistiką":"📊 Statistika"}</button>
+            <button onClick={handleRestart} style={{ padding:"8px 20px", borderRadius:12, border:`1px solid ${t.cardBorder}`, background:t.btn, color:t.btnText, fontSize:13, cursor:"pointer" }}>🔄 Iš naujo</button>
+            {score.total>0 && <button onClick={handleFinishTest} style={{ padding:"8px 20px", borderRadius:12, border:`1px solid ${t.accent1}55`, background:`${t.accent1}18`, color:t.accent1, fontSize:13, fontWeight:600, cursor:"pointer" }}>🏁 Baigti testą</button>}
+          </div>
+
+          {/* Stats */}
+          {showStats && (
+            <div style={{ marginTop:16, background:t.card, borderRadius:16, padding:24, maxWidth:400, width:"100%", animation:"popIn 0.3s ease-out", border:`1px solid ${t.cardBorder}` }}>
+              <h3 style={{ margin:"0 0 12px", fontSize:16, opacity:0.9 }}>Silpnos vietos</h3>
+              {getWeakSpots().length===0 ? <p style={{ opacity:0.5, fontSize:14 }}>{g.noErrors}</p> : getWeakSpots().map(([key,count]) => (
+                <div key={key} style={{ display:"flex", justifyContent:"space-between", padding:"6px 0", borderBottom:`1px solid ${isDark?"rgba(255,255,255,0.05)":"rgba(0,0,0,0.05)"}`, fontSize:14 }}><span>{key}</span><span style={{ color:"#e11d48" }}>{count} kl.</span></div>
+              ))}
+              {history.length>0 && (<>
+                <h3 style={{ margin:"16px 0 8px", fontSize:16, opacity:0.9 }}>Paskutiniai atsakymai</h3>
+                {history.slice(0,8).map((h,i) => (<div key={i} style={{ display:"flex", justifyContent:"space-between", padding:"4px 0", fontSize:13, opacity:0.7 }}><span>{h.a} × {h.b} = {h.given}</span><span>{h.isCorrect?"✅":`❌ (${h.correct})`}</span></div>))}
+              </>)}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    /* ── App Root ── */
+    function App() {
+      const [gender, setGender] = useState(() => {
+        try { return localStorage.getItem("quiz-gender") || ""; } catch(e) { return ""; }
+      });
+      const [themeId, setThemeId] = useState(() => {
+        try { return localStorage.getItem("quiz-theme") || "dark"; } catch(e) { return "dark"; }
+      });
+
+      const t = THEMES.find(th => th.id === themeId) || THEMES[0];
+      const isDark = themeId === "dark" || themeId === "ocean";
+      const g = GENDER_TEXT[gender] || GENDER_TEXT.boy;
+
+      const handleStart = (gen) => {
+        setGender(gen);
+        try { localStorage.setItem("quiz-gender", gen); } catch(e) {}
+      };
+
+      const changeTheme = (id) => {
+        setThemeId(id);
+        try { localStorage.setItem("quiz-theme", id); } catch(e) {}
+      };
+
+      const handleReset = () => {
+        setGender("");
+        try { localStorage.removeItem("quiz-gender"); } catch(e) {}
+      };
+
+      if (!gender) return <WelcomeScreen onStart={handleStart} theme={t} themeId={themeId} onChangeTheme={changeTheme} />;
+
+      return (
+        <>
+          <Quiz theme={t} isDark={isDark} g={g} />
+          <div style={{ position:"fixed", bottom:8, right:12, zIndex:10 }}>
+            <button onClick={handleReset} style={{ background:"none", border:"none", color:t.text, opacity:0.3, fontSize:11, cursor:"pointer", padding:4 }}>⚙️ Nustatymai</button>
+          </div>
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
